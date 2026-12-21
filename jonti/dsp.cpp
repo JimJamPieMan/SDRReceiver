@@ -47,6 +47,19 @@ FIR::FIR(int _NumberOfPoints, int queuesz)
 
         for(i=0;i<queuesz + NumberOfPoints;i++)queue[i]=0;
         queuePtr = _NumberOfPoints;
+        queueCap = queuesz;
+}
+
+// grow the half-band queue if a buffer is ever larger than expected (keeps the filter history)
+void FIR::ensureQueue(int n)
+{
+        if(n <= queueCap)return;
+        float * q = new float[n + NumberOfPoints];
+        for(int i=0;i<n + NumberOfPoints;i++)q[i]=0;
+        for(int i=0;i<NumberOfPoints;i++)q[i]=queue[i];
+        delete [] queue;
+        queue = q;
+        queueCap = n;
 }
 
 FIR::~FIR()

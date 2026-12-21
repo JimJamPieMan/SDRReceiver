@@ -50,6 +50,9 @@ void HalfBandDecimator::decimate(const std::vector<cpx_typef> &in, std::vector<c
     // decimate half band 1
     int size = (int)in.size();
 
+    fir_i->ensureQueue(size);
+    fir_q->ensureQueue(size);
+
     bool doOutput = true;
 
     for(int i=0;i<size;++i)

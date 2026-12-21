@@ -14,7 +14,7 @@ static inline short toShort(float v)
     return (short)v;
 }
 
-vfo::vfo(QObject *parent) : QObject(parent), bufferPool(10)
+vfo::vfo(QObject *parent) : QObject(parent), bufferPool(3)
 {
 
     gain = 0.01;
@@ -43,10 +43,9 @@ vfo::vfo(QObject *parent) : QObject(parent), bufferPool(10)
 vfo::~vfo()
 {
 
-    for(int a = 0; a<decimateCount; a++ )
+    for(int a = 0; a<8; a++ )
     {
-
-        delete hdecimator[a];
+        if(hdecimator[a]) delete hdecimator[a];
     }
 
     if(fir_decI) delete fir_decI;
@@ -139,10 +138,9 @@ void vfo::init(int samplesPerBuffer, int lateDecimate)
     }
 
 
-    for(int a = 0; a<decimateCount; a++ )
-    {
-        hdecimator[a] = new HalfBandDecimator(halfBandTaps, Fs/(pow(2,a)));
-    }
+    // half-band decimators and their buffers are allocated on first use (ensureLegacyBuffers);
+    // sub VFOs served by the fast channelizer never need them
+    samplesPerBuf = samplesPerBuffer;
 
     if(demodUSB)
     {
@@ -152,13 +150,29 @@ void vfo::init(int samplesPerBuffer, int lateDecimate)
 
     }
 
-    decimate[0].resize(samplesPerBuffer);
+}
+
+void vfo::ensureLegacyBuffers()
+{
+    if(legacyReady)
+    {
+        return;
+    }
+
+    decimate[0].resize(samplesPerBuf);
 
     for(int a = 1; a<decimateCount+1; a++)
     {
         decimate[a].resize(decimate[a-1].size()/2);
-
     }
+
+    // queue sized for one buffer per stage (was one second of samples per stage)
+    for(int a = 0; a<decimateCount; a++ )
+    {
+        hdecimator[a] = new HalfBandDecimator(halfBandTaps, decimate[a].size());
+    }
+
+    legacyReady = true;
 }
 
 void vfo::setZmqAddress(QString address)
@@ -248,6 +262,8 @@ void vfo::process(ComplexSampleBuffer * pBuff)
 {
 
     cpx_typef curr;
+
+    ensureLegacyBuffers();
 
     size_t sampleSize = pBuff->samples.size();
 
@@ -534,6 +550,11 @@ void vfo::buildChannelizer()
 void vfo::processFromChannelizer(FastChannelizer *chan)
 {
     std::vector<cpx_typef> & out = decimate[decimateCount];
+
+    if(out.size() != samplesOut)
+    {
+        out.resize(samplesOut);
+    }
 
     if(!chan->pop(chanId, out.data(), out.size()))
     {

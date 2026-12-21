@@ -50,6 +50,8 @@ public:
         float outsum;
         float * queue;
         int queuePtr;
+        int queueCap;
+        void ensureQueue(int n);
 };
 
 

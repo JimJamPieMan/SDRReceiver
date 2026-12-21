@@ -95,7 +95,7 @@ protected:
     bool do_demod_dispatcher_cancel;
 
     //For returning data from the rtl_callback thread to the demod_dispatcher thread
-    #define N_BUFFERS 80
+    #define N_BUFFERS 20
 
     QWaitCondition buffers_not_empty;
     QMutex buffers_mut;

@@ -26,7 +26,7 @@ Leaving this permission notice in, portions of this code orginally came from Jon
 #include <cstring>
 #include "radio.h"
 
-Radio::Radio(QObject *parent)  : QObject(parent), bufferPool(10)
+Radio::Radio(QObject *parent)  : QObject(parent), bufferPool(3)
 {
     do_demod_dispatcher_cancel=false;
     buffers_head_ptr=0;

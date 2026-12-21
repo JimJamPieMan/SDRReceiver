@@ -62,7 +62,7 @@ private:
 
     int Fs;
 
-    HalfBandDecimator *  hdecimator[8];
+    HalfBandDecimator *  hdecimator[8] = {};
 
     FIR * fir_usb;
     FIR * fir_lsb;
@@ -94,6 +94,9 @@ private:
     void buildChannelizer();
     void processFromChannelizer(FastChannelizer *chan);
     FastChannelizer *pChan = nullptr;
+    void ensureLegacyBuffers();
+    bool legacyReady = false;
+    int samplesPerBuf = 0;
     bool chanTried = false;
     int chanId = -1;                 // >=0 when this sub VFO is served by the channelizer
     int legacySubs = 0;
