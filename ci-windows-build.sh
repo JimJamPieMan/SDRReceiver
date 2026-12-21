@@ -47,7 +47,8 @@ rm -f SDRReceiver_*_win_*.zip
 
 echo "Clean done."
 
-pacman -S --needed --noconfirm git mingw-w64-x86_64-toolchain mingw-w64-x86_64-qt5 mingw-w64-x86_64-cmake zip p7zip unzip mingw-w64-x86_64-rtl-sdr mingw-w64-x86_64-zeromq mingw-w64-x86_64-libusb
+# packages are installed by the workflow (msys2/setup-msys2, UCRT64)
+echo "MSYSTEM=$MSYSTEM MINGW_PREFIX=$MINGW_PREFIX"
 
 #get script path
 SCRIPT=$(realpath $0)
@@ -69,42 +70,28 @@ echo "PACKAGE_VERSION="$PACKAGE_VERSION
 echo "MAINTAINER="$MAINTAINER
 echo "PACKAGE_SOURCE="$PACKAGE_SOURCE
 
-qmake
+QMAKE=$(command -v qmake-qt5 || command -v qmake || echo "$MINGW_PREFIX/qt5/bin/qmake.exe")
+WINDEPLOYQT=$(command -v windeployqt-qt5 || command -v windeployqt || echo "$MINGW_PREFIX/qt5/bin/windeployqt.exe")
+echo "using $QMAKE and $WINDEPLOYQT"
+"$QMAKE"
 mingw32-make
 
 #package
 mkdir release/sdrreceiver
 cp release/SDRReceiver.exe release/SDRReceiver/
 cd release/SDRReceiver
-windeployqt.exe --no-angle --no-translations --force SDRReceiver.exe
-cp /mingw64/bin/libstdc++-6.dll $PWD
-cp /mingw64/bin/libgcc_s_seh-1.dll $PWD
-cp /mingw64/bin/libwinpthread-1.dll $PWD
-cp /mingw64/bin/zlib1.dll $PWD
-cp /mingw64/bin/Qt5PrintSupport.dll $PWD
-cp /mingw64/bin/libdouble-conversion.dll $PWD
-cp /mingw64/bin/libicuin78.dll $PWD
-cp /mingw64/bin/libicuuc78.dll $PWD
-cp /mingw64/bin/libpcre2-16-0.dll $PWD
-cp /mingw64/bin/libzstd.dll $PWD
-cp /mingw64/bin/libharfbuzz-0.dll $PWD
-cp /mingw64/bin/libpng16-16.dll $PWD
-cp /mingw64/bin/libfreetype-6.dll $PWD
-cp /mingw64/bin/libgraphite2.dll $PWD
-cp /mingw64/bin/libglib-2.0-0.dll $PWD
-cp /mingw64/bin/libicudt78.dll $PWD
-cp /mingw64/bin/libbz2-1.dll $PWD
-cp /mingw64/bin/libbrotlidec.dll $PWD
-cp /mingw64/bin/libintl-8.dll $PWD
-cp /mingw64/bin/libpcre2-8-0.dll $PWD
-cp /mingw64/bin/libpcre2-16-0.dll $PWD
-cp /mingw64/bin/libbrotlicommon.dll $PWD
-cp /mingw64/bin/libiconv-2.dll $PWD
-cp /mingw64/bin/libzmq.dll $PWD
-cp /mingw64/bin/librtlsdr.dll $PWD
-cp /mingw64/bin/libsodium-26.dll $PWD
-cp /mingw64/bin/libusb-1.0.dll $PWD
-cp /mingw64/bin/libmd4c.dll $PWD
+"$WINDEPLOYQT" --no-angle --no-translations --force SDRReceiver.exe || "$WINDEPLOYQT" --no-translations --force SDRReceiver.exe
+# copy every DLL from the MSYS2 environment that the exe and Qt plugins need
+for i in 1 2 3; do
+  for f in SDRReceiver.exe *.dll */*.dll; do
+    if [ -f "$f" ]; then
+      for d in $(ldd "$f" | awk -v p="$MINGW_PREFIX/bin/" 'index($3,p)==1 {print $3}'); do
+        b=$(basename "$d"); if [ ! -f "$b" ]; then cp "$d" . ; fi
+      done
+    fi
+  done
+done
+ls *.dll
 #add readme
 cat <<EOT > readme.md
 # SDRReceiver ${PACKAGE_VERSION}

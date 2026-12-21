@@ -18,9 +18,11 @@ jobs:
         if: ${{ matrix.os == 'windows-latest' }}
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
-          install: git mingw-w64-x86_64-toolchain autoconf libtool mingw-w64-x86_64-cpputest mingw-w64-x86_64-qt5 mingw-w64-x86_64-cmake mingw-w64-x86_64-zeromq mingw-w64-x86_64-libusb zip p7zip unzip mingw-w64-x86_64-rtl-sdr
+          install: git zip p7zip unzip autoconf libtool
+          pacboy: >-
+            toolchain:p qt5-base:p qt5-tools:p zeromq:p rtl-sdr:p libusb:p
       # build for windows
       - name: Windows-CI-Build
         if: ${{ matrix.os == 'windows-latest' }}
