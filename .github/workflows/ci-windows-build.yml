@@ -19,7 +19,7 @@ jobs:
         uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          update: false
+          update: true
           install: git mingw-w64-x86_64-toolchain autoconf libtool mingw-w64-x86_64-cpputest mingw-w64-x86_64-qt5 mingw-w64-x86_64-cmake mingw-w64-x86_64-zeromq mingw-w64-x86_64-libusb zip p7zip unzip mingw-w64-x86_64-rtl-sdr
       # build for windows
       - name: Windows-CI-Build
