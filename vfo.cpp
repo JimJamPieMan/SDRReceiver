@@ -6,6 +6,14 @@
 #include "audiobufferpool.h"
 #include "audiobufferpoolaccess.h"
 
+// saturate instead of wrapping around when the audio is too loud
+static inline short toShort(float v)
+{
+    if(v > 32767.0f) return 32767;
+    if(v < -32767.0f) return -32767;
+    return (short)v;
+}
+
 vfo::vfo(QObject *parent) : QObject(parent), bufferPool(10)
 {
 
@@ -47,6 +55,7 @@ vfo::~vfo()
     if(philbert) delete philbert;
     if(fir_usb) delete fir_usb;
     if(fir_lsb) delete fir_lsb;
+    if(pChan) delete pChan;
 
     if(mpVFOs != 0 && mpVFOs->length() > 0 )
     {
@@ -263,28 +272,49 @@ void vfo::process(ComplexSampleBuffer * pBuff)
         emit fftData(sharedSamples);
     }
 
-    // pass data to threads
+    // pass data to sub VFOs
     if(mpVFOs != NULL && mpVFOs->length() > 0  )
     {
-
-        ComplexSampleBuffer* buf =
-            bufferPool.acquireBuffer(mpVFOs->length());
-
-        buf->samples.resize(decimate[decimateCount].size());
-        std::memcpy(buf->samples.data(),
-                    decimate[decimateCount].data(),
-                    decimate[decimateCount].size() * sizeof(cpx_typef));
-
-
-        if(mpVFOs != 0 && mpVFOs->length() > 0 )
+        if(!chanTried)
         {
+            buildChannelizer();
+        }
+
+        if(pChan)
+        {
+            pChan->process(decimate[decimateCount].data(), decimate[decimateCount].size());
+        }
+
+        // sub VFOs the channelizer cannot serve use the original mixer + half-band path
+        if(legacySubs > 0)
+        {
+            ComplexSampleBuffer* buf =
+                bufferPool.acquireBuffer(legacySubs);
+
+            buf->samples.resize(decimate[decimateCount].size());
+            std::memcpy(buf->samples.data(),
+                        decimate[decimateCount].data(),
+                        decimate[decimateCount].size() * sizeof(cpx_typef));
 
             for(int a = 0; a<mpVFOs->length(); a++)
             {
                 vfo * pvfo = mpVFOs->at(a);
+                if(pvfo->chanId < 0)
+                {
+                    pvfo->process(buf);
+                }
+            }
+        }
 
-                pvfo->process(buf);
-
+        if(pChan)
+        {
+            for(int a = 0; a<mpVFOs->length(); a++)
+            {
+                vfo * pvfo = mpVFOs->at(a);
+                if(pvfo->chanId >= 0)
+                {
+                    pvfo->processFromChannelizer(pChan);
+                }
             }
         }
 
@@ -351,7 +381,7 @@ void vfo::ssbDemod()
             usb =  delayImag + hilbertReal;
         }
 
-        bufUsb->data[i] = gain * 32768.0 * usb;
+        bufUsb->data[i] = toShort(gain * 32768.0f * usb);
 
         if(demodLSB)
         {
@@ -364,7 +394,7 @@ void vfo::ssbDemod()
                 lsb = delayImag - hilbertReal;
             }
 
-            bufLsb->data[i] = gain * 32768.0 * lsb;
+            bufLsb->data[i] = toShort(gain * 32768.0f * lsb);
 
         }
     }
@@ -463,4 +493,61 @@ void vfo::fftVFOSlot(QString topic)
 void vfo::setQueue(AudioSampleBufferQueue* queue)
 {
     pAudioBufferQueue = queue;
+}
+
+void vfo::buildChannelizer()
+{
+    chanTried = true;
+    legacySubs = mpVFOs->length();
+
+    double fsMain = Fs/(pow(2,decimateCount));
+    FastChannelizer * chan = new FastChannelizer(fsMain);
+    int added = 0;
+
+    for(int a = 0; a<mpVFOs->length(); a++)
+    {
+        vfo * sub = mpVFOs->at(a);
+        int decim = 1 << sub->decimateCount;
+
+        if(sub->laststageDecimate || sub->Fs != (int)fsMain || !chan->supports(decim))
+        {
+            continue;
+        }
+
+        // the sub VFO mixer moves its frequency to 0 Hz, so its channel centre is -mixer_freq
+        sub->chanId = chan->addChannel(-sub->mixer_freq, decim);
+        added++;
+    }
+
+    legacySubs -= added;
+
+    if(added > 0)
+    {
+        pChan = chan;
+    }
+    else
+    {
+        delete chan;
+    }
+}
+
+void vfo::processFromChannelizer(FastChannelizer *chan)
+{
+    std::vector<cpx_typef> & out = decimate[decimateCount];
+
+    if(!chan->pop(chanId, out.data(), out.size()))
+    {
+        std::fill(out.begin(), out.end(), cpx_typef(0,0));
+    }
+
+    if(emitFFT)
+    {
+        sharedSamples = QSharedPointer<std::vector<cpx_typef>>::create(out);
+        emit fftData(sharedSamples);
+    }
+
+    if(demodUSB)
+    {
+        ssbDemod();
+    }
 }

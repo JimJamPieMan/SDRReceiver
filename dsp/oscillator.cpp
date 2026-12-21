@@ -10,38 +10,23 @@ Oscillator::Oscillator(double sampleRate, double Frequency)
 
     _rotation = cpx_typef((float)cos(anglePerSample), (float)sin(anglePerSample));
 
-    _vector = cpx_typef(1.0f,0);
-
-    length = (int)sampleRate;
-
-    queue = new cpx_typef[length];
-
-    for(int i=0;i<length;i++)
-    {
-        _vector *= _rotation;
-         float norm = 1.95f - (_vector.real()*_vector.real()+_vector.imag()*_vector.imag());
-        _vector = _vector * norm;
-
-        queue[i] = _vector;
-    }
-    queuePtr = 0;
+    // same first sample as the original table version
+    _vector = _rotation;
+    renorm = 0;
 }
 
 Oscillator::~Oscillator()
 {
-    delete[] queue;
 }
 
 void Oscillator::tick()
 {
-
-     queuePtr++;
-     if(queuePtr == length)
-     {
-         queuePtr = 0;
-     }
-
-     _vector=queue[queuePtr];
-
+    // recursive rotation; renormalise the amplitude regularly (replaces a 1-second lookup table)
+    _vector *= _rotation;
+    if(++renorm == 64)
+    {
+        float norm = 1.5f - 0.5f*(_vector.real()*_vector.real()+_vector.imag()*_vector.imag());
+        _vector = _vector * norm;
+        renorm = 0;
+    }
 }
-

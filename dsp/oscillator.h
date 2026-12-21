@@ -17,9 +17,7 @@ private:
       double _sampleRate;
       double _frequency;
 
-      cpx_typef * queue;
-      int queuePtr;
-      int length;
+      int renorm;
 
 public:
       Oscillator(double sampleRate, double Frequency);

@@ -9,6 +9,7 @@
 #include "complexsamplefanoutpool.h"
 #include "audiobufferqueue.h"
 #include "dsp/firhilbert.h"
+#include "dsp/fastchannelizer.h"
 
 class vfo : public QObject
 {
@@ -88,6 +89,14 @@ private:
 
     void ssbDemod();
     void finalDecim();
+
+    // fast frequency-domain channelizer (main VFOs only)
+    void buildChannelizer();
+    void processFromChannelizer(FastChannelizer *chan);
+    FastChannelizer *pChan = nullptr;
+    bool chanTried = false;
+    int chanId = -1;                 // >=0 when this sub VFO is served by the channelizer
+    int legacySubs = 0;
 
     bool demodUSB;
     bool demodLSB;

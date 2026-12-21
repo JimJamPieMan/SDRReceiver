@@ -24,6 +24,7 @@ set(SOURCES
     dsp/firhalfband.cpp
     dsp/firhilbert.cpp
     dsp/halfbanddecimator.cpp
+    dsp/fastchannelizer.cpp
     jonti/dsp.cpp
     jonti/fftwrapper.cpp
     gnuradio/firfilter.cpp
@@ -48,6 +49,7 @@ set(HEADERS
     dsp/firhalfband.h
     dsp/firhilbert.h
     dsp/halfbanddecimator.h
+    dsp/fastchannelizer.h
     jonti/dsp.h
     jonti/fftwrapper.h
     gnuradio/firfilter.h
