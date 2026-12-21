@@ -74,7 +74,8 @@ QMAKE=$(command -v qmake-qt5 || command -v qmake || echo "$MINGW_PREFIX/qt5/bin/
 WINDEPLOYQT=$(command -v windeployqt-qt5 || command -v windeployqt || echo "$MINGW_PREFIX/qt5/bin/windeployqt.exe")
 echo "using $QMAKE and $WINDEPLOYQT"
 "$QMAKE"
-mingw32-make
+MAKE=$(command -v mingw32-make || command -v make)
+"$MAKE" -j4
 
 #package
 mkdir release/sdrreceiver

@@ -22,7 +22,7 @@ jobs:
           update: true
           install: git zip p7zip unzip autoconf libtool
           pacboy: >-
-            toolchain:p qt5-base:p qt5-tools:p zeromq:p rtl-sdr:p libusb:p
+            toolchain:p make:p qt5-base:p qt5-tools:p zeromq:p rtl-sdr:p libusb:p
       # build for windows
       - name: Windows-CI-Build
         if: ${{ matrix.os == 'windows-latest' }}
